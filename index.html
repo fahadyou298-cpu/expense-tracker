@@ -601,6 +601,7 @@
 
   // Pay: ask our edge function for a Tap payment page, then go there.
   async function startPayment(b, btn) {
+    const label = btn.textContent;
     btn.disabled = true; btn.textContent = "لحظة…";
     confirmId = b.id; renderConfirm();
     say($("cf-msg"), "جاري تجهيز صفحة الدفع…");
@@ -608,7 +609,7 @@
     if (error || !data?.url) {
       let why = error?.message || "ما وصلنا رابط الدفع";
       try { why = (await error.context.json()).error || why; } catch {}
-      btn.disabled = false; btn.textContent = "ادفع";
+      btn.disabled = false; btn.textContent = label;
       loadBookings();
       return say($("cf-msg"), "ما قدرنا نبدأ الدفع: " + why, "err");
     }
