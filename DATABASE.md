@@ -17,6 +17,7 @@ My app remembers **one expense**: something I paid for. Everything lives in one 
 | `paid_with_card` | true/false | `true` if I paid by card, `false` if cash. |
 | `spent_on` | date | The day I spent the money. A date so I can ask "this week". |
 | `user_id` | id of a user | Who the expense belongs to. Filled in automatically with the logged-in user. |
+| `receipt_url` | text (optional) | Link to a picture of the receipt in the `receipts` bucket. Empty when the expense has no picture. |
 | `user_email` | text | The owner's email, so it's easy to read in the Table Editor. Filled in automatically from the user's account ([`sql/07_user_email.sql`](sql/07_user_email.sql)). |
 
 The table has Row Level Security turned on: each logged-in user can only see, add, change and delete **their own** expenses. People who are not logged in see nothing.
@@ -57,3 +58,12 @@ The app at https://expense-tracker-zeta-nine-89.vercel.app has a login page. Peo
 
 - [`sql/05_users.sql`](sql/05_users.sql) adds the `user_id` column and the rules that keep each user's expenses private.
 - [`sql/06_dummy_data.sql`](sql/06_dummy_data.sql) makes a demo user (`demo@expense-tracker.test`) the owner of the 3 rows above and adds 50 random dummy expenses from the last 2 months, so the demo account has 53 expenses. The demo password is kept in `.env` on my computer, not on GitHub.
+
+## Receipt pictures (Supabase Storage)
+
+- **Bucket:** `receipts`, marked **PUBLIC**, so the website can show a picture from its link.
+- **Column:** `receipt_url` keeps the picture's link. It's optional: an expense without a picture still saves.
+- **Allowed:** images only, up to 5 MB. The website checks this first and says no politely, and Supabase refuses anything else too.
+- **Where it shows:** a small picture in the "الإيصال" column of the list. Click it to open the full picture. While it uploads, the form says "جاري رفع الصورة… ⏳".
+- **What's open for now:** anyone can add pictures to the bucket. Nobody can delete or replace them from the website (there is no delete rule).
+- The SQL is in [`sql/08_receipts.sql`](sql/08_receipts.sql).
