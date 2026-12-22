@@ -141,6 +141,7 @@
         <label>المبلغ (د.ك)<input id="f-amount" type="number" step="0.01" min="0" required dir="ltr"></label>
         <label>النوع
           <select id="f-category"></select>
+          <div class="hint">الذكاء الاصطناعي يختاره لك وقت الإضافة.</div>
         </label>
         <label>التاريخ<input id="f-date" type="date" required dir="ltr"></label>
         <label class="check"><input type="checkbox" id="f-card" checked> بطاقة</label>
@@ -176,7 +177,9 @@
     "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8"
   );
 
-  const CATS = { food: "أكل", transport: "مواصلات", fun: "ترفيه", bills: "فواتير", shopping: "تسوّق", health: "صحة" };
+  const CATS = { food: "أكل", transport: "مواصلات", fun: "ترفيه", bills: "فواتير", shopping: "تسوّق", health: "صحة", other: "أخرى" };
+  // What the AI answers → the value saved in the table
+  const AI_TO_CAT = { Food: "food", Transport: "transport", Bills: "bills", Entertainment: "fun", Health: "health", Shopping: "shopping", Other: "other" };
   const $ = id => document.getElementById(id);
   const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.ك";
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -245,6 +248,16 @@
     return "";
   }
 
+  // Ask our own edge function (never OpenRouter directly) for a category.
+  // Gives up after 12 seconds; then the category picked in the form is used.
+  async function suggestCategory(description) {
+    const timeout = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 12000));
+    const call = supabase.functions.invoke("categorize", { body: { description } });
+    const { data, error } = await Promise.race([call, timeout]);
+    if (error || !data || !AI_TO_CAT[data.category]) throw error || new Error("no category");
+    return AI_TO_CAT[data.category];
+  }
+
   async function uploadReceipt(file, userId) {
     const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     const path = userId + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
@@ -307,6 +320,15 @@
         return say($("add-msg"), "ما قدرنا نرفع الصورة: " + err.message, "err");
       }
     }
+    let aiNote = "";
+    say($("add-msg"), "🤔 الذكاء الاصطناعي يفكر في النوع…");
+    try {
+      const cat = await suggestCategory($("f-item").value.trim());
+      $("f-category").value = cat;
+      aiNote = " · النوع اقترحه الذكاء الاصطناعي: " + CATS[cat];
+    } catch {
+      aiNote = " · الذكاء الاصطناعي ما رد، فاستخدمنا النوع اللي اخترته";
+    }
     say($("add-msg"), "جاري الحفظ…");
     const { error } = await supabase.from("expenses").insert({
       receipt_url,
@@ -318,7 +340,7 @@
     });
     btn.disabled = false;
     if (error) return say($("add-msg"), "ما انحفظ: " + error.message, "err");
-    say($("add-msg"), "انحفظ ✓", "ok");
+    say($("add-msg"), "انحفظ ✓" + aiNote, "ok");
     $("f-item").value = ""; $("f-amount").value = ""; $("f-file").value = ""; $("f-item").focus();
     load();
   };

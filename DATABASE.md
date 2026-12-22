@@ -13,7 +13,7 @@ My app remembers **one expense**: something I paid for. Everything lives in one 
 | `created_at` | date + time (auto) | When I added the row. Filled in automatically. |
 | `item` | text | What I bought, e.g. "Car fuel". |
 | `amount` | number | How much it cost, in Kuwaiti dinar (KWD). A number so I can add it up. |
-| `category` | text | The kind of expense (food, transport...). Its own column so I can filter by it. |
+| `category` | text | The kind of expense: food, transport, fun, bills, shopping, health or other. Its own column so I can filter by it. The AI fills it in (see below). |
 | `paid_with_card` | true/false | `true` if I paid by card, `false` if cash. |
 | `spent_on` | date | The day I spent the money. A date so I can ask "this week". |
 | `user_id` | id of a user | Who the expense belongs to. Filled in automatically with the logged-in user. |
@@ -67,3 +67,20 @@ The app at https://expense-tracker-zeta-nine-89.vercel.app has a login page. Peo
 - **Where it shows:** a small picture in the "الإيصال" column of the list. Click it to open the full picture. While it uploads, the form says "جاري رفع الصورة… ⏳".
 - **What's open for now:** anyone can add pictures to the bucket. Nobody can delete or replace them from the website (there is no delete rule).
 - The SQL is in [`sql/08_receipts.sql`](sql/08_receipts.sql).
+
+## AI category: the `categorize` edge function
+
+- **What it does:** when I add an expense, the website sends its description (e.g. "Shawarma lunch") to my Supabase edge function `categorize`. The function asks a free AI model on OpenRouter and returns one category: Food, Transport, Bills, Entertainment, Health, Shopping or Other. The website puts it in the category field and saves the row. No extra button.
+- **Instruction to the model:** "You sort personal expenses into categories. Reply with exactly one word from this list and nothing else: Food, Transport, Bills, Entertainment, Health, Shopping, Other. The description may be in English or Arabic. If you are not sure, reply Other."
+- **Model:** `google/gemma-4-31b-it:free`, with `z-ai/glm-5.3:free` and `nvidia/nemotron-3.5-lightning:free` as backups if it's busy.
+- **While it thinks:** the form shows "🤔 الذكاء الاصطناعي يفكر في النوع…".
+- **If the AI fails** (no answer in 12 seconds, or an error): the row still saves with the category I picked myself.
+- **The key:** stored only in Supabase → Edge Functions → Secrets, under the name `OPENROUTER_API_KEY`. The function reads it on the server. It is not in this repository, not in Vercel, and never reaches the browser. The browser only talks to `…supabase.co/functions/v1/categorize`.
+- **Who can call it:** only logged-in users (Supabase checks their login token first).
+- The code is in [`supabase/functions/categorize/index.ts`](supabase/functions/categorize/index.ts).
+
+## What's open for now
+
+- Anyone can sign up (no email confirmation).
+- Anyone can add pictures to the `receipts` bucket, and the bucket is public, so anyone with a picture's link can see it. Nobody can delete pictures from the website.
+- Each user can only see, add, change and delete their own expenses.
