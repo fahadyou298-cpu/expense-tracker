@@ -84,3 +84,14 @@ The app at https://expense-tracker-zeta-nine-89.vercel.app has a login page. Peo
 - Anyone can sign up (no email confirmation).
 - Anyone can add pictures to the `receipts` bucket, and the bucket is public, so anyone with a picture's link can see it. Nobody can delete pictures from the website.
 - Each user can only see, add, change and delete their own expenses.
+
+## Website settings on Vercel
+
+The site reads its Supabase settings from **Vercel → Settings → Environment Variables**:
+
+| Name | What it is | Safe in the browser? |
+|---|---|---|
+| `SUPABASE_URL` | The address of my Supabase project | Yes |
+| `SUPABASE_PUBLISHABLE_KEY` | Supabase's publishable key, made for websites. Row Level Security decides what it can reach. | Yes |
+
+[`build.mjs`](build.mjs) runs on Vercel before publishing and writes them into `config.js`. The OpenRouter key is **not** on Vercel: it lives only in Supabase Secrets.

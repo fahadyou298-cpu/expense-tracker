@@ -167,15 +167,15 @@
 
 </main>
 
+<script src="config.js"></script>
 <script type="module">
   import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-  // Publishable key: made to be used in the browser. Row Level Security
+  // Settings come from config.js, which Vercel builds from its Environment Variables.
+  // The publishable key is made to be used in the browser. Row Level Security
   // in Supabase makes sure each user can only reach their own rows.
-  const supabase = createClient(
-    "https://nxprjqbebmbtislfidhz.supabase.co",
-    "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8"
-  );
+  const { supabaseUrl, supabaseKey } = window.APP_CONFIG;
+  const supabase = createClient(supabaseUrl, supabaseKey);
 
   const CATS = { food: "أكل", transport: "مواصلات", fun: "ترفيه", bills: "فواتير", shopping: "تسوّق", health: "صحة", other: "أخرى" };
   // What the AI answers → the value saved in the table
