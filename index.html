@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصروفاتي</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66;
+    --line: #e4e2dc; --accent: #2f6f4f; --accent-soft: #e5efe9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --card: #1f1f1d; --ink: #f1f0ec; --muted: #a3a19b;
+            --line: #34332f; --accent: #7cc4a0; --accent-soft: #23312a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .stat .q { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+  .stat .a { font-size: 26px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 14px; color: var(--muted); margin-top: 2px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 13px; }
+  .status { color: var(--muted); padding: 20px; }
+  footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>مصروفاتي</h1>
+  <p class="sub">البيانات تنقرأ مباشرة من جدول <code>expenses</code> في Supabase.</p>
+
+  <section class="stats" aria-label="الإجابات">
+    <div class="stat">
+      <div class="q">كم صرفت على الأكل آخر ٧ أيام؟</div>
+      <div class="a" id="food">…</div>
+    </div>
+    <div class="stat">
+      <div class="q">وش أكبر مصروف؟</div>
+      <div class="a" id="top">…</div>
+      <div class="d" id="top-d"></div>
+    </div>
+  </section>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>#</th><th>الشي</th><th>المبلغ (ريال)</th><th>النوع</th><th>الدفع</th><th>التاريخ</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="status">جاري التحميل…</td></tr></tbody>
+    </table>
+  </div>
+
+  <footer>الكود والشرح على <a href="https://github.com/fahadyou298-cpu/expense-tracker">GitHub</a>.</footer>
+</main>
+
+<script>
+  // Publishable key: safe in the browser. The table only allows reading.
+  const URL_ = "https://nxprjqbebmbtislfidhz.supabase.co/rest/v1/expenses?select=*&order=spent_on.asc";
+  const KEY = "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8";
+  const cat = { food: "أكل", transport: "مواصلات" };
+  const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+
+  fetch(URL_, { headers: { apikey: KEY } })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(rows => {
+      const body = document.getElementById("rows");
+      body.textContent = "";
+      if (!rows.length) { body.append(Object.assign(el("tr"), { innerHTML: '<td colspan="6" class="status">ما فيه مصروفات.</td>' })); return; }
+      for (const x of rows) {
+        const tr = el("tr");
+        const tagCell = el("td"); tagCell.append(el("span", cat[x.category] || x.category, "tag"));
+        tr.append(el("td", x.id), el("td", x.item), el("td", money(x.amount), "num"), tagCell,
+                  el("td", x.paid_with_card ? "بطاقة" : "كاش"), el("td", x.spent_on));
+        body.append(tr);
+      }
+      const since = new Date(); since.setDate(since.getDate() - 6);
+      const sinceStr = since.toISOString().slice(0, 10);
+      const food = rows.filter(x => x.category === "food" && x.spent_on >= sinceStr)
+                       .reduce((s, x) => s + Number(x.amount), 0);
+      document.getElementById("food").textContent = money(food) + " ريال";
+      const top = rows.reduce((a, b) => Number(b.amount) > Number(a.amount) ? b : a);
+      document.getElementById("top").textContent = money(top.amount) + " ريال";
+      document.getElementById("top-d").textContent = top.item + " · " + top.spent_on;
+    })
+    .catch(() => {
+      document.getElementById("rows").innerHTML = '<tr><td colspan="6" class="status">ما قدرت أقرأ البيانات من Supabase.</td></tr>';
+    });
+</script>
+</body>
+</html>
