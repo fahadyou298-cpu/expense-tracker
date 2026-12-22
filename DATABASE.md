@@ -95,3 +95,31 @@ The site reads its Supabase settings from **Vercel → Settings → Environment 
 | `SUPABASE_PUBLISHABLE_KEY` | Supabase's publishable key, made for websites. Row Level Security decides what it can reach. | Yes |
 
 [`build.mjs`](build.mjs) runs on Vercel before publishing and writes them into `config.js`. The OpenRouter key is **not** on Vercel: it lives only in Supabase Secrets.
+
+## Day 3: login, signup and Row Level Security
+
+**Auth:** email + password sign up, log in and log out on the website. Email confirmations are off for class.
+Users in Supabase → Authentication → Users: `demo@expense-tracker.test` and `m@gmail.com`.
+
+**`user_id` column:** stores the Supabase Auth id of whoever created the row. Its default is `auth.uid()`, so it's set automatically to the logged-in user.
+
+**RLS is on, with 4 policies on `expenses`:**
+
+| Policy | Action | Rule in simple words |
+|---|---|---|
+| Users read their own expenses | SELECT | You only see rows where `user_id` is you. |
+| Users add their own expenses | INSERT | You can only add rows with your own `user_id`. |
+| Users change their own expenses | UPDATE | You can only edit your own rows, and can't hand them to someone else. |
+| Users delete their own expenses | DELETE | You can only delete your own rows. |
+
+**3 rows for my account** ([`sql/09_rows_for_my_account.sql`](sql/09_rows_for_my_account.sql)): Lunch with family 6.50, Uber to work 2.75, Phone bill 9.00. Added as `m@gmail.com`, so `user_id` filled in by itself.
+
+**"Show me all rows", asked as each user:**
+- As `m@gmail.com`: 3 rows, all mine.
+- As `demo@expense-tracker.test`: 53 rows, all demo's.
+- The second user did **not** see the first user's data.
+
+**Edge cases (Extension B):**
+- Insert a row with someone else's `user_id`: refused, "new row violates row-level security policy".
+- Delete another user's row: 0 rows deleted.
+- Query the table while logged out: refused, "permission denied for table expenses".
