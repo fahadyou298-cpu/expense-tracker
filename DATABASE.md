@@ -150,6 +150,7 @@ Users can book a session from the **الحجوزات** page and pay for it with 
 | `amount_kwd` | number (auto) | Price, copied from `services`. |
 | `payment_status` | text, default `pending` | One of `pending`, `awaiting_payment`, `paid`, `failed`, `expired`. |
 | `tap_charge_id` | text | Tap's charge id, used to match the webhook to the booking. |
+| `payment_url` | text | Tap's payment page link, saved the first time, so tapping Pay again reuses it. |
 | `payment_started_at`, `payment_updated_at` | date+time | When paying started / last changed. |
 
 ### The state machine
@@ -192,3 +193,37 @@ Badges: gray = pending, blue = awaiting_payment, green = paid, red = failed, ora
 | Same charge sent again as FAILED | stays `paid` |
 | Correctly signed DECLINED | `awaiting_payment` → `failed` |
 | Booking waiting 25 hours, expiry job runs | `awaiting_payment` → `expired` |
+
+### Payment checklist ([`sql/12_audit_and_idempotency.sql`](sql/12_audit_and_idempotency.sql))
+
+**Core**
+
+| | Item | How |
+|---|---|---|
+| ✅ | Pay button on the confirmation screen | After booking, a confirmation card shows the booking, the price and **ادفع الحين**. |
+| ✅ | Pay sends only the booking id | `functions.invoke("initiate-payment", { body: { booking_id } })`. The amount comes from `services` in the database. Tested: sending `amount: 0.001` changes nothing. |
+| ⏳ | Redirect to Tap's hosted page | `initiate-payment` returns `transaction.url`; the browser goes there. Needs `TAP_SECRET_KEY`. |
+| ⏳ | Test card lands back on the success URL | `redirect.url` = `/?booking=<id>#bookings`. Needs `TAP_SECRET_KEY`. |
+| ✅ | Admin badge flips to paid without refresh | Supabase Realtime on `bookings`. |
+| ⏳ | Webhook shows in Supabase logs | Edge Functions → `payment-webhook` → Logs, after a real test payment. |
+| ✅ | RLS blocks non-service-role updates | No UPDATE privilege or policy for `anon`/`authenticated`. Tested. |
+| ✅ | `?status=success` does not flip the status | The page has no code that updates `bookings`. The return page only reads. |
+| ✅ | All states | `pending`, `awaiting_payment`, `paid`, `failed`, `expired`. |
+| ✅ | Badge colours | gray, blue, green, red, orange. |
+
+**Next: all four done**
+
+| | Failure | How |
+|---|---|---|
+| ✅ | Declined card → `failed` | Webhook with any status other than CAPTURED. Tested. |
+| ✅ | Abandoned checkout → `expired` | `expire_stale_bookings()` runs every hour with pg_cron (inside the database rather than as an edge function, so no key is needed to trigger it). Tested. |
+| ✅ | Double tap → one charge | `initiate-payment` claims the booking first: a second tap while the first is running is refused, and a tap after it gets the same `payment_url`. Tested. |
+| ✅ | Duplicate webhook → idempotent | Updates only `where payment_status = 'awaiting_payment'`. Tested: the second webhook changed nothing and added no audit entry. |
+
+**Stretch**
+
+| | Item | How |
+|---|---|---|
+| ✅ | All four failure modes | See above. |
+| ✅ | Audit log | Table `payment_audit`: every `payment_status` change with old → new status, who (`edge function`, `database owner`, customer), database role, user id, charge id and time. Written by a trigger; admins can read it, nobody can write to it. |
+| ✅ | Customer live status | The confirmation card and "حجوزاتي" list update live, so the customer sees "paid" appear after Tap. |

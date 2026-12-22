@@ -99,6 +99,10 @@
   .bk-form { display: grid; grid-template-columns: 1.4fr 1.6fr 1fr auto; gap: 10px; align-items: end; }
   .bk-form label { margin: 0; }
   @media (max-width: 720px) { .bk-form { grid-template-columns: 1fr; } }
+  .confirm { margin-bottom: 20px; border-color: var(--accent); }
+  .confirm .rows { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 14px 0 18px; font-size: 15px; }
+  .confirm .rows span:nth-child(odd) { color: var(--muted); }
+  .confirm .pay { font-size: 17px; padding: 12px 28px; }
   .live { font-size: 13px; color: var(--muted); }
   .live::before { content: "●"; color: #2e9e5b; margin-inline-end: 6px; }
   .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 13px; }
@@ -167,6 +171,20 @@
         </form>
         <p class="msg" id="bk-msg" role="status"></p>
       </div>
+      <!-- Confirmation screen: shown right after booking, and when coming back from Tap -->
+      <div class="card pad confirm" id="bk-confirm" hidden aria-live="polite">
+        <h2 id="cf-title">تم الحجز ✓</h2>
+        <div class="rows">
+          <span>رقم الحجز</span><span id="cf-id"></span>
+          <span>الخدمة</span><span id="cf-service"></span>
+          <span>التاريخ</span><span id="cf-date"></span>
+          <span>المبلغ</span><span id="cf-amount"></span>
+          <span>حالة الدفع</span><span id="cf-status"></span>
+        </div>
+        <button class="btn pay" type="button" id="cf-pay">ادفع الحين</button>
+        <p class="msg" id="cf-msg" role="status"></p>
+      </div>
+
       <div class="card list">
         <div class="list-head"><h2 style="margin:0">حجوزاتي</h2><span class="live" id="bk-live">مباشر</span></div>
         <table>
@@ -484,7 +502,23 @@
   };
   const badge = st => el("span", STATUS[st] || st, "badge " + st);
   const kwd = n => Number(n).toFixed(3) + " د.ك";
-  let services = {}, bookings = [], adminRows = [], channel = null;
+  let services = {}, bookings = [], adminRows = [], channel = null, confirmId = null;
+
+  // The confirmation card follows one booking and updates live with it.
+  function renderConfirm() {
+    const b = bookings.find(x => x.id === confirmId);
+    $("bk-confirm").hidden = !b;
+    if (!b) return;
+    const st = b.payment_status;
+    $("cf-title").textContent = { paid: "تم الدفع ✓ شكراً!", failed: "ما تم الدفع", expired: "انتهت مهلة الدفع", awaiting_payment: "ننتظر تأكيد الدفع من Tap…" }[st] || "تم الحجز ✓";
+    $("cf-id").textContent = "#" + b.id;
+    $("cf-service").textContent = services[b.service_id]?.name || b.service_id;
+    $("cf-date").textContent = b.booking_date;
+    $("cf-amount").textContent = kwd(b.amount_kwd);
+    $("cf-status").replaceChildren(badge(st));
+    $("cf-pay").hidden = st !== "pending";
+  }
+  $("cf-pay").onclick = () => { const b = bookings.find(x => x.id === confirmId); if (b) startPayment(b, $("cf-pay")); };
 
   async function loadServices() {
     const { data } = await supabase.from("services").select("id, name, price_kwd").order("price_kwd");
@@ -495,6 +529,7 @@
   function emptyRow(cols, text) { const tr = el("tr"); const td = el("td", text, "status"); td.colSpan = cols; tr.append(td); return tr; }
 
   function renderBookings() {
+    renderConfirm();
     const body = $("bk-rows");
     if (!bookings.length) return body.replaceChildren(emptyRow(6, "ما عندك حجوزات للحين."));
     body.replaceChildren(...bookings.map(b => {
@@ -551,29 +586,33 @@
   $("bk-form").onsubmit = async e => {
     e.preventDefault();
     $("bk-btn").disabled = true;
-    const { error } = await supabase.from("bookings").insert({
+    const { data, error } = await supabase.from("bookings").insert({
       customer_name: $("bk-name").value.trim(),
       service_id: $("bk-service").value,
       booking_date: $("bk-date").value,
-    });
+    }).select("id").single();
     $("bk-btn").disabled = false;
     if (error) return say($("bk-msg"), "ما انحجز: " + error.message, "err");
-    say($("bk-msg"), "انحجز ✓ اضغط \"ادفع\" جنب الحجز عشان تدفع.", "ok");
-    loadBookings();
+    say($("bk-msg"), "");
+    confirmId = data.id;
+    await loadBookings();
+    $("bk-confirm").scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   // Pay: ask our edge function for a Tap payment page, then go there.
   async function startPayment(b, btn) {
     btn.disabled = true; btn.textContent = "لحظة…";
-    say($("bk-msg"), "جاري تجهيز صفحة الدفع…");
+    confirmId = b.id; renderConfirm();
+    say($("cf-msg"), "جاري تجهيز صفحة الدفع…");
     const { data, error } = await supabase.functions.invoke("initiate-payment", { body: { booking_id: b.id } });
     if (error || !data?.url) {
       let why = error?.message || "ما وصلنا رابط الدفع";
       try { why = (await error.context.json()).error || why; } catch {}
       btn.disabled = false; btn.textContent = "ادفع";
       loadBookings();
-      return say($("bk-msg"), "ما قدرنا نبدأ الدفع: " + why, "err");
+      return say($("cf-msg"), "ما قدرنا نبدأ الدفع: " + why, "err");
     }
+    say($("cf-msg"), "ننقلك لصفحة Tap…");
     location.href = data.url;
   }
 
@@ -582,7 +621,8 @@
   function backFromPayment() {
     const id = new URLSearchParams(location.search).get("booking");
     if (!id) return;
-    say($("bk-msg"), "رجعت من صفحة الدفع. ننتظر تأكيد Tap لحجز #" + id + "، والحالة بتتحدث هنا لحالها.");
+    confirmId = Number(id);
+    say($("cf-msg"), "رجعت من صفحة الدفع. الحالة تتحدث هنا لحالها لما يوصل تأكيد Tap.");
     history.replaceState(null, "", location.pathname + location.hash);
   }
 
