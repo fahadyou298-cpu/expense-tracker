@@ -17,6 +17,7 @@ My app remembers **one expense**: something I paid for. Everything lives in one 
 | `paid_with_card` | true/false | `true` if I paid by card, `false` if cash. |
 | `spent_on` | date | The day I spent the money. A date so I can ask "this week". |
 | `user_id` | id of a user | Who the expense belongs to. Filled in automatically with the logged-in user. |
+| `user_email` | text | The owner's email, so it's easy to read in the Table Editor. Filled in automatically from the user's account ([`sql/07_user_email.sql`](sql/07_user_email.sql)). |
 
 The table has Row Level Security turned on: each logged-in user can only see, add, change and delete **their own** expenses. People who are not logged in see nothing.
 
