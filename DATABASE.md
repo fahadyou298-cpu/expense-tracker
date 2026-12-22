@@ -129,3 +129,66 @@ Users in Supabase → Authentication → Users: `demo@expense-tracker.test` and 
 Click **البروفايل** at the top of the app (or open `#profile`). It shows the logged-in user's email, display name and join date, and lets them change their display name.
 
 The name is **not** in my table: it's saved in Supabase Auth's user metadata (`user_metadata.display_name`) with `supabase.auth.updateUser({ data: { display_name } })`. You can see it in Supabase → Authentication → Users → click a user → "Raw user meta data". The name also shows at the top of the app.
+
+## Bookings and payments (Tap Payments)
+
+Users can book a session from the **الحجوزات** page and pay for it with Tap (sandbox). The SQL is in [`sql/10_bookings.sql`](sql/10_bookings.sql) and [`sql/11_expire_bookings.sql`](sql/11_expire_bookings.sql).
+
+### Tables
+
+`services`: what you can book, with a fixed price in KWD (Budget coaching 5.000, Monthly review 2.500, Saving workshop 10.000). The price is copied from here when a booking is made, never taken from the browser.
+
+`bookings`:
+
+| Column | Type | Why |
+|---|---|---|
+| `id`, `created_at` | number, date+time (auto) | |
+| `user_id`, `user_email` | user id, text (auto) | Who booked. |
+| `customer_name` | text | Name typed in the form. |
+| `service_id` | text → `services.id` | What was booked. |
+| `booking_date` | date | Day of the session. |
+| `amount_kwd` | number (auto) | Price, copied from `services`. |
+| `payment_status` | text, default `pending` | One of `pending`, `awaiting_payment`, `paid`, `failed`, `expired`. |
+| `tap_charge_id` | text | Tap's charge id, used to match the webhook to the booking. |
+| `payment_started_at`, `payment_updated_at` | date+time | When paying started / last changed. |
+
+### The state machine
+
+```
+pending           → awaiting_payment   (customer clicks Pay: initiate-payment)
+awaiting_payment  → paid               (payment-webhook: Tap says CAPTURED)
+awaiting_payment  → failed             (payment-webhook: Tap says anything else)
+awaiting_payment  → expired            (24+ hours with no webhook: hourly pg_cron job)
+```
+
+Every change is written as "update … where payment_status = 'awaiting_payment'" (or 'pending'), so a booking can never jump backwards or skip a step, and a late or repeated webhook can't change a finished booking.
+
+Badges: gray = pending, blue = awaiting_payment, green = paid, red = failed, orange = expired. They update live with Supabase Realtime, no refresh.
+
+### Edge functions
+
+- **`initiate-payment`** (needs login): loads the customer's own booking, creates a Tap charge (`POST https://api.tap.company/v2/charges`, KWD, `source: src_all`), passes the webhook address as `post.url` and the return page as `redirect.url`, sets the booking to `awaiting_payment`, and returns Tap's payment page link.
+- **`payment-webhook`** (no login, Tap calls it): checks Tap's `hashstring` header (HMAC-SHA256 of `x_id…x_amount…x_currency…x_gateway_reference…x_payment_reference…x_status…x_created…`, signed with the Tap secret key), finds the booking by `tap_charge_id`, and sets `paid` (CAPTURED, right amount in KWD) or `failed`.
+- **Webhook address:** `https://nxprjqbebmbtislfidhz.supabase.co/functions/v1/payment-webhook`. Tap takes it **with every charge** (the `post.url` field), so there's nothing to register in the Tap dashboard.
+- **Secret:** `TAP_SECRET_KEY` in Supabase → Edge Functions → Secrets. Never in this repository, never on Vercel, never in the browser.
+
+### Who can change `payment_status`
+
+- RLS is on. Customers can **read** their own bookings and **create** bookings (only the name, service and date columns). Admins (`app_metadata.role = admin`, set for `m@gmail.com`) can **read** all bookings.
+- There is **no UPDATE or DELETE policy and no UPDATE privilege** for `anon` or `authenticated`. Only the service role (the edge functions) and the database's own expiry job can change `payment_status`.
+- The return page (`?booking=12`) only shows a message. It never writes anything: **the webhook is the only path to `paid`.**
+
+### Tested (without a real Tap key, using a temporary test key, then removed)
+
+| Test | Result |
+|---|---|
+| `anon`: `UPDATE bookings SET payment_status = 'paid'` | permission denied |
+| Logged-in customer / admin: same UPDATE | permission denied |
+| Customer inserts a booking already `paid` | permission denied |
+| Another user reads bookings | sees 0 |
+| Webhook with no signature | 401, status unchanged |
+| Webhook signed with a guessed key | 401, status unchanged |
+| Correctly signed CAPTURED | `awaiting_payment` → `paid` |
+| Same charge sent again as FAILED | stays `paid` |
+| Correctly signed DECLINED | `awaiting_payment` → `failed` |
+| Booking waiting 25 hours, expiry job runs | `awaiting_payment` → `expired` |

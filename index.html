@@ -19,7 +19,7 @@
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
-  main { max-width: 820px; margin: 0 auto; padding: 36px 20px 60px; }
+  main { max-width: 1040px; margin: 0 auto; padding: 36px 20px 60px; }
   h1 { font-size: 28px; margin: 0; }
   h2 { font-size: 18px; margin: 0 0 14px; }
   .sub { color: var(--muted); margin: 4px 0 0; }
@@ -80,6 +80,27 @@
   th { font-size: 13px; color: var(--muted); font-weight: 600; }
   tr:last-child td { border-bottom: 0; }
   td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .nav { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 22px; }
+  .nav a { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); text-decoration: none; font-size: 14px; }
+  .nav a[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .badge.pending { background: #e9e8e4; color: #55534e; }
+  .badge.awaiting_payment { background: #dbe8fb; color: #1d4f91; }
+  .badge.paid { background: #dcefe3; color: #1e6b3d; }
+  .badge.failed { background: #f8dcdb; color: #a1261f; }
+  .badge.expired { background: #fbe6cf; color: #8f4a07; }
+  @media (prefers-color-scheme: dark) {
+    .badge.pending { background: #3a3936; color: #d6d4ce; }
+    .badge.awaiting_payment { background: #1d3350; color: #a9c8f5; }
+    .badge.paid { background: #1d3a29; color: #95d6ad; }
+    .badge.failed { background: #4a1f1d; color: #f2b8b5; }
+    .badge.expired { background: #4a3014; color: #f4c48c; }
+  }
+  .bk-form { display: grid; grid-template-columns: 1.4fr 1.6fr 1fr auto; gap: 10px; align-items: end; }
+  .bk-form label { margin: 0; }
+  @media (max-width: 720px) { .bk-form { grid-template-columns: 1fr; } }
+  .live { font-size: 13px; color: var(--muted); }
+  .live::before { content: "●"; color: #2e9e5b; margin-inline-end: 6px; }
   .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 13px; }
   .del { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; }
   .del:hover { color: var(--danger); background: var(--bg); }
@@ -123,10 +144,48 @@
       <div class="who">
         <div id="who-name" class="who-name"></div>
         <div id="who" dir="ltr"></div>
-        <a class="btn ghost" id="profile-btn" href="#profile">البروفايل</a>
         <button class="btn ghost" id="logout" type="button">تسجيل خروج</button>
       </div>
     </div>
+
+    <nav class="nav" aria-label="الصفحات">
+      <a href="#" data-view="main">المصروفات</a>
+      <a href="#bookings" data-view="bookings">الحجوزات</a>
+      <a href="#admin" data-view="admin" id="admin-link" hidden>الأدمن</a>
+      <a href="#profile" data-view="profile">البروفايل</a>
+    </nav>
+
+    <!-- Bookings (customer) -->
+    <section id="bookings-view" hidden>
+      <div class="card pad add">
+        <h2>احجز جلسة</h2>
+        <form id="bk-form" class="bk-form">
+          <label>اسمك<input id="bk-name" required maxlength="80" autocomplete="name"></label>
+          <label>الخدمة<select id="bk-service" required></select></label>
+          <label>التاريخ<input id="bk-date" type="date" required dir="ltr"></label>
+          <button class="btn" type="submit" id="bk-btn">احجز</button>
+        </form>
+        <p class="msg" id="bk-msg" role="status"></p>
+      </div>
+      <div class="card list">
+        <div class="list-head"><h2 style="margin:0">حجوزاتي</h2><span class="live" id="bk-live">مباشر</span></div>
+        <table>
+          <thead><tr><th>#</th><th>الخدمة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الدفع</th><th></th></tr></thead>
+          <tbody id="bk-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Admin -->
+    <section id="admin-view" hidden>
+      <div class="card list">
+        <div class="list-head"><h2 style="margin:0">كل الحجوزات (أدمن)</h2><span class="live">يتحدث لحاله</span></div>
+        <table>
+          <thead><tr><th>#</th><th>العميل</th><th>الإيميل</th><th>الخدمة</th><th>التاريخ</th><th>المبلغ</th><th>حالة الدفع</th><th>آخر تحديث</th></tr></thead>
+          <tbody id="ad-rows"></tbody>
+        </table>
+      </div>
+    </section>
 
     <!-- Profile page -->
     <section id="profile-view" class="card pad profile" hidden aria-labelledby="profile-title">
@@ -415,22 +474,140 @@
     say($("p-msg"), "انحفظ الاسم ✓", "ok");
   };
 
-  // #profile in the address shows the profile page; anything else shows the expenses.
+  // ---------- bookings + payments ----------
+  const STATUS = {
+    pending: "بانتظار الدفع",
+    awaiting_payment: "جاري الدفع",
+    paid: "مدفوع",
+    failed: "فشل الدفع",
+    expired: "انتهت المهلة",
+  };
+  const badge = st => el("span", STATUS[st] || st, "badge " + st);
+  const kwd = n => Number(n).toFixed(3) + " د.ك";
+  let services = {}, bookings = [], adminRows = [], channel = null;
+
+  async function loadServices() {
+    const { data } = await supabase.from("services").select("id, name, price_kwd").order("price_kwd");
+    services = Object.fromEntries((data || []).map(x => [x.id, x]));
+    $("bk-service").replaceChildren(...(data || []).map(x => { const o = el("option", x.name + " · " + kwd(x.price_kwd)); o.value = x.id; return o; }));
+  }
+
+  function emptyRow(cols, text) { const tr = el("tr"); const td = el("td", text, "status"); td.colSpan = cols; tr.append(td); return tr; }
+
+  function renderBookings() {
+    const body = $("bk-rows");
+    if (!bookings.length) return body.replaceChildren(emptyRow(6, "ما عندك حجوزات للحين."));
+    body.replaceChildren(...bookings.map(b => {
+      const tr = el("tr");
+      const st = el("td"); st.append(badge(b.payment_status));
+      const act = el("td");
+      if (b.payment_status === "pending") {
+        const pay = el("button", "ادفع", "btn"); pay.type = "button"; pay.style.padding = "6px 14px";
+        pay.onclick = () => startPayment(b, pay);
+        act.append(pay);
+      }
+      tr.append(el("td", b.id), el("td", services[b.service_id]?.name || b.service_id), el("td", b.booking_date),
+                el("td", kwd(b.amount_kwd), "num"), st, act);
+      return tr;
+    }));
+  }
+
+  function renderAdmin() {
+    const body = $("ad-rows");
+    if (!adminRows.length) return body.replaceChildren(emptyRow(8, "ما فيه حجوزات."));
+    body.replaceChildren(...adminRows.map(b => {
+      const tr = el("tr"); const st = el("td"); st.append(badge(b.payment_status));
+      const when = (b.payment_updated_at || b.created_at || "").replace("T", " ").slice(0, 16);
+      tr.append(el("td", b.id), el("td", b.customer_name), el("td", b.user_email), el("td", services[b.service_id]?.name || b.service_id),
+                el("td", b.booking_date), el("td", kwd(b.amount_kwd), "num"), st, el("td", when));
+      return tr;
+    }));
+  }
+
+  async function loadBookings() {
+    const cols = "id, created_at, customer_name, user_id, user_email, service_id, booking_date, amount_kwd, payment_status, payment_updated_at";
+    const { data, error } = await supabase.from("bookings").select(cols).order("id", { ascending: false });
+    if (error) return say($("bk-msg"), "ما قدرت أقرأ الحجوزات: " + error.message, "err");
+    adminRows = data;                                         // admins get everyone's rows (RLS)
+    bookings = data.filter(b => b.user_id === currentUser?.id); // "my bookings" is always only mine
+    renderBookings(); renderAdmin();
+  }
+
+  // Live updates: when the webhook changes a booking, the badge changes here with no refresh.
+  function listen() {
+    if (channel) return;
+    channel = supabase.channel("bookings-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, payload => {
+        const row = payload.new;
+        if (!row?.id) return loadBookings();
+        const put = list => { const i = list.findIndex(b => b.id === row.id); if (i >= 0) list[i] = { ...list[i], ...row }; else list.unshift(row); };
+        put(adminRows);
+        if (row.user_id === currentUser?.id) put(bookings);
+        renderBookings(); renderAdmin();
+      })
+      .subscribe(st => { $("bk-live").textContent = st === "SUBSCRIBED" ? "مباشر" : "يتصل…"; });
+  }
+
+  $("bk-form").onsubmit = async e => {
+    e.preventDefault();
+    $("bk-btn").disabled = true;
+    const { error } = await supabase.from("bookings").insert({
+      customer_name: $("bk-name").value.trim(),
+      service_id: $("bk-service").value,
+      booking_date: $("bk-date").value,
+    });
+    $("bk-btn").disabled = false;
+    if (error) return say($("bk-msg"), "ما انحجز: " + error.message, "err");
+    say($("bk-msg"), "انحجز ✓ اضغط \"ادفع\" جنب الحجز عشان تدفع.", "ok");
+    loadBookings();
+  };
+
+  // Pay: ask our edge function for a Tap payment page, then go there.
+  async function startPayment(b, btn) {
+    btn.disabled = true; btn.textContent = "لحظة…";
+    say($("bk-msg"), "جاري تجهيز صفحة الدفع…");
+    const { data, error } = await supabase.functions.invoke("initiate-payment", { body: { booking_id: b.id } });
+    if (error || !data?.url) {
+      let why = error?.message || "ما وصلنا رابط الدفع";
+      try { why = (await error.context.json()).error || why; } catch {}
+      btn.disabled = false; btn.textContent = "ادفع";
+      loadBookings();
+      return say($("bk-msg"), "ما قدرنا نبدأ الدفع: " + why, "err");
+    }
+    location.href = data.url;
+  }
+
+  // Coming back from Tap (?booking=12): this ONLY shows a message.
+  // It never changes payment_status. The webhook is the only thing that does.
+  function backFromPayment() {
+    const id = new URLSearchParams(location.search).get("booking");
+    if (!id) return;
+    say($("bk-msg"), "رجعت من صفحة الدفع. ننتظر تأكيد Tap لحجز #" + id + "، والحالة بتتحدث هنا لحالها.");
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+
+  // ---------- pages: #bookings, #admin, #profile, or the expenses ----------
   function route() {
-    const onProfile = location.hash === "#profile";
-    $("profile-view").hidden = !onProfile;
-    $("main-view").hidden = onProfile;
-    $("profile-btn").hidden = onProfile;
-    if (onProfile) say($("p-msg"), "");
+    const isAdmin = currentUser?.app_metadata?.role === "admin";
+    let view = { "#bookings": "bookings", "#admin": "admin", "#profile": "profile" }[location.hash] || "main";
+    if (view === "admin" && !isAdmin) view = "main";
+    $("main-view").hidden = view !== "main";
+    $("bookings-view").hidden = view !== "bookings";
+    $("admin-view").hidden = view !== "admin";
+    $("profile-view").hidden = view !== "profile";
+    $("admin-link").hidden = !isAdmin;
+    document.querySelectorAll(".nav a").forEach(a => { if (a.dataset.view === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    if (view === "profile") say($("p-msg"), "");
   }
   window.addEventListener("hashchange", route);
+  $("bk-date").value = today();
 
   // ---------- switch between the two screens ----------
   function show(session) {
     $("auth").hidden = !!session;
     $("app").hidden = !session;
-    if (session) { paintUser(session.user); route(); load(); }
-    else { rows = []; currentUser = null; $("password").value = ""; if (location.hash) history.replaceState(null, "", location.pathname); }
+    if (session) { paintUser(session.user); route(); load(); loadServices().then(loadBookings); listen(); backFromPayment(); }
+    else { if (channel) { supabase.removeChannel(channel); channel = null; } bookings = []; adminRows = []; rows = []; currentUser = null; $("password").value = ""; if (location.hash) history.replaceState(null, "", location.pathname); }
   }
   // setTimeout: Supabase asks not to call it again from inside this callback.
   supabase.auth.onAuthStateChange((_event, session) => setTimeout(() => show(session), 0));
