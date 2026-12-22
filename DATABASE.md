@@ -30,3 +30,21 @@ The SQL that made it is in [`sql/01_create_table.sql`](sql/01_create_table.sql) 
 | 3 | Coffee with friends | 38.00 | food | false | 2026-12-21 |
 
 The SQL that added them is in [`sql/02_insert_rows.sql`](sql/02_insert_rows.sql) (it uses `INSERT`).
+
+## My 2 questions and the answers
+
+The SQL is in [`sql/03_questions.sql`](sql/03_questions.sql) (it uses `SELECT`).
+
+**1. How much did I spend on food this week (the last 7 days)?**
+
+Answer: **224.50 riyals** (Groceries at Panda 186.50 + Coffee with friends 38.00).
+
+**2. What was my biggest expense?**
+
+Answer: **Groceries at Panda, 186.50 riyals, on 2026-12-19.**
+
+## The SQL in simple words
+
+- `CREATE TABLE` builds the empty table and says what type each column is.
+- `INSERT` adds my 3 expenses as rows.
+- `SELECT` reads rows back: `sum(amount)` adds up the food, and `order by amount desc limit 1` sorts biggest first and keeps only the top one.
