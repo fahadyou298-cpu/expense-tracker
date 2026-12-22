@@ -55,7 +55,7 @@
 
   <div class="card">
     <table>
-      <thead><tr><th>#</th><th>الشي</th><th>المبلغ (ريال)</th><th>النوع</th><th>الدفع</th><th>التاريخ</th></tr></thead>
+      <thead><tr><th>#</th><th>الشي</th><th>المبلغ (دينار)</th><th>النوع</th><th>الدفع</th><th>التاريخ</th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="status">جاري التحميل…</td></tr></tbody>
     </table>
   </div>
@@ -67,7 +67,7 @@
   // Publishable key: safe in the browser. The table only allows reading.
   const URL_ = "https://nxprjqbebmbtislfidhz.supabase.co/rest/v1/expenses?select=*&order=spent_on.asc";
   const KEY = "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8";
-  const cat = { food: "أكل", transport: "مواصلات" };
+  const cat = { food: "أكل", transport: "مواصلات", fun: "ترفيه" };
   const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 
@@ -88,9 +88,9 @@
       const sinceStr = since.toISOString().slice(0, 10);
       const food = rows.filter(x => x.category === "food" && x.spent_on >= sinceStr)
                        .reduce((s, x) => s + Number(x.amount), 0);
-      document.getElementById("food").textContent = money(food) + " ريال";
+      document.getElementById("food").textContent = money(food) + " د.ك";
       const top = rows.reduce((a, b) => Number(b.amount) > Number(a.amount) ? b : a);
-      document.getElementById("top").textContent = money(top.amount) + " ريال";
+      document.getElementById("top").textContent = money(top.amount) + " د.ك";
       document.getElementById("top-d").textContent = top.item + " · " + top.spent_on;
     })
     .catch(() => {

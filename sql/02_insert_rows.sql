@@ -1,5 +1,8 @@
--- Part 2: three rows from this week
+-- Part 2: three rows from this week (amounts in Kuwaiti dinar)
+-- Start clean so the ids are 1, 2, 3
+truncate table public.expenses restart identity;
+
 insert into public.expenses (item, amount, category, paid_with_card, spent_on) values
-  ('Groceries at Panda',  186.50, 'food',      true,  '2026-12-19'),
-  ('Car fuel',             90.00, 'transport', true,  '2026-12-20'),
-  ('Coffee with friends',  38.00, 'food',      false, '2026-12-21');
+  ('Shawarma lunch',  2.25, 'food',      false, '2026-12-20'),
+  ('Coffee',          1.75, 'food',      true,  '2026-12-21'),
+  ('Car fuel',        5.00, 'transport', true,  '2026-12-22');
