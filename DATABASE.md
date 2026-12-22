@@ -123,3 +123,9 @@ Users in Supabase → Authentication → Users: `demo@expense-tracker.test` and 
 - Insert a row with someone else's `user_id`: refused, "new row violates row-level security policy".
 - Delete another user's row: 0 rows deleted.
 - Query the table while logged out: refused, "permission denied for table expenses".
+
+## Profile page (Extension A)
+
+Click **البروفايل** at the top of the app (or open `#profile`). It shows the logged-in user's email, display name and join date, and lets them change their display name.
+
+The name is **not** in my table: it's saved in Supabase Auth's user metadata (`user_metadata.display_name`) with `supabase.auth.updateUser({ data: { display_name } })`. You can see it in Supabase → Authentication → Users → click a user → "Raw user meta data". The name also shows at the top of the app.

@@ -38,6 +38,7 @@
   .btn { border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-weight: 600; cursor: pointer;
          background: var(--accent); color: var(--accent-ink); }
   .btn:disabled { opacity: .6; cursor: default; }
+  a.btn { display: inline-block; text-decoration: none; }
   .btn.full { width: 100%; }
   .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
   .msg { font-size: 14px; margin: 12px 0 0; min-height: 1.4em; }
@@ -48,6 +49,14 @@
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
   .who { font-size: 14px; color: var(--muted); text-align: left; }
   .who .btn { margin-top: 6px; padding: 6px 12px; }
+  .who-name { color: var(--ink); font-weight: 600; font-size: 15px; }
+  .profile { max-width: 480px; }
+  .profile .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .profile .row:last-of-type { border-bottom: 0; }
+  .profile .row span:first-child { color: var(--muted); }
+  .profile form { margin-top: 18px; }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+            display: grid; place-items: center; font-size: 26px; font-weight: 700; margin-bottom: 14px; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
   .stat { padding: 18px; }
   .stat .q { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
@@ -112,10 +121,31 @@
         <p class="sub">مصروفاتك محفوظة في Supabase، وما يشوفها غيرك.</p>
       </div>
       <div class="who">
+        <div id="who-name" class="who-name"></div>
         <div id="who" dir="ltr"></div>
+        <a class="btn ghost" id="profile-btn" href="#profile">البروفايل</a>
         <button class="btn ghost" id="logout" type="button">تسجيل خروج</button>
       </div>
     </div>
+
+    <!-- Profile page -->
+    <section id="profile-view" class="card pad profile" hidden aria-labelledby="profile-title">
+      <div class="avatar" id="avatar" aria-hidden="true"></div>
+      <h2 id="profile-title">البروفايل</h2>
+      <div class="row"><span>الإيميل</span><span id="p-email" dir="ltr"></span></div>
+      <div class="row"><span>الاسم</span><span id="p-name"></span></div>
+      <div class="row"><span>عضو من</span><span id="p-since" dir="ltr"></span></div>
+      <form id="profile-form">
+        <label>اسم العرض
+          <input id="p-input" maxlength="40" required placeholder="مثلاً: فهد" autocomplete="nickname">
+        </label>
+        <button class="btn" type="submit" id="p-save">حفظ الاسم</button>
+        <a class="btn ghost" href="#" style="text-decoration:none;margin-inline-start:8px">رجوع للمصروفات</a>
+        <p class="msg" id="p-msg" role="status"></p>
+      </form>
+    </section>
+
+    <div id="main-view">
 
     <section class="stats" aria-label="الإجابات">
       <div class="card stat">
@@ -163,6 +193,7 @@
     </div>
 
     <footer>الكود والشرح على <a href="https://github.com/fahadyou298-cpu/expense-tracker">GitHub</a>.</footer>
+    </div>
   </section>
 
 </main>
@@ -356,12 +387,50 @@
   $("f-category").replaceChildren(...Object.entries(CATS).map(([v, t]) => { const o = el("option", t); o.value = v; return o; }));
   $("f-date").value = today();
 
+  // ---------- profile ----------
+  // The display name is kept in Supabase Auth's user metadata (user_metadata.display_name).
+  let currentUser = null;
+  function paintUser(user) {
+    currentUser = user;
+    const name = user.user_metadata?.display_name || "";
+    $("who-name").textContent = name;
+    $("who").textContent = user.email;
+    $("p-email").textContent = user.email;
+    $("p-name").textContent = name || "ما حطيت اسم للحين";
+    $("p-since").textContent = (user.created_at || "").slice(0, 10);
+    $("avatar").textContent = (name || user.email || "?").trim().charAt(0).toUpperCase();
+    if (document.activeElement !== $("p-input")) $("p-input").value = name;
+  }
+
+  $("profile-form").onsubmit = async e => {
+    e.preventDefault();
+    const display_name = $("p-input").value.trim();
+    if (!display_name) return say($("p-msg"), "اكتب اسم.", "err");
+    $("p-save").disabled = true;
+    say($("p-msg"), "جاري الحفظ…");
+    const { data, error } = await supabase.auth.updateUser({ data: { display_name } });
+    $("p-save").disabled = false;
+    if (error) return say($("p-msg"), "ما انحفظ: " + error.message, "err");
+    paintUser(data.user);
+    say($("p-msg"), "انحفظ الاسم ✓", "ok");
+  };
+
+  // #profile in the address shows the profile page; anything else shows the expenses.
+  function route() {
+    const onProfile = location.hash === "#profile";
+    $("profile-view").hidden = !onProfile;
+    $("main-view").hidden = onProfile;
+    $("profile-btn").hidden = onProfile;
+    if (onProfile) say($("p-msg"), "");
+  }
+  window.addEventListener("hashchange", route);
+
   // ---------- switch between the two screens ----------
   function show(session) {
     $("auth").hidden = !!session;
     $("app").hidden = !session;
-    if (session) { $("who").textContent = session.user.email; load(); }
-    else { rows = []; $("password").value = ""; }
+    if (session) { paintUser(session.user); route(); load(); }
+    else { rows = []; currentUser = null; $("password").value = ""; if (location.hash) history.replaceState(null, "", location.pathname); }
   }
   // setTimeout: Supabase asks not to call it again from inside this callback.
   supabase.auth.onAuthStateChange((_event, session) => setTimeout(() => show(session), 0));
