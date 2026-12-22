@@ -1,0 +1,6 @@
+# Only the settings listed here are pushed to the hosted project.
+project_id = "expense-tracker"
+
+[auth.email]
+# Users can log in right after signing up, without a confirmation email.
+enable_confirmations = false

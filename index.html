@@ -7,95 +7,287 @@
 <style>
   :root {
     --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66;
-    --line: #e4e2dc; --accent: #2f6f4f; --accent-soft: #e5efe9;
+    --line: #e4e2dc; --accent: #2f6f4f; --accent-ink: #ffffff; --accent-soft: #e5efe9;
+    --danger: #b3261e; --field: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #161615; --card: #1f1f1d; --ink: #f1f0ec; --muted: #a3a19b;
-            --line: #34332f; --accent: #7cc4a0; --accent-soft: #23312a; }
+            --line: #34332f; --accent: #7cc4a0; --accent-ink: #10261b; --accent-soft: #23312a;
+            --danger: #f2b8b5; --field: #262624; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 60px; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 28px; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 28px; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  main { max-width: 820px; margin: 0 auto; padding: 36px 20px 60px; }
+  h1 { font-size: 28px; margin: 0; }
+  h2 { font-size: 18px; margin: 0 0 14px; }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .pad { padding: 20px; }
+
+  /* auth */
+  .auth { max-width: 400px; margin: 8vh auto 0; }
+  .tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; margin: 20px 0 18px; }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px; border-radius: 8px; font: inherit; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+  input, select { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; color: var(--ink);
+                  background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .btn { border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; font-weight: 600; cursor: pointer;
+         background: var(--accent); color: var(--accent-ink); }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .btn.full { width: 100%; }
+  .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+  .msg { font-size: 14px; margin: 12px 0 0; min-height: 1.4em; }
+  .msg.err { color: var(--danger); }
+  .msg.ok { color: var(--accent); }
+
+  /* app */
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+  .who { font-size: 14px; color: var(--muted); text-align: left; }
+  .who .btn { margin-top: 6px; padding: 6px 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .stat { padding: 18px; }
   .stat .q { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
-  .stat .a { font-size: 26px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .stat .d { font-size: 14px; color: var(--muted); margin-top: 2px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+  .stat .a { font-size: 24px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .add { margin-bottom: 20px; }
+  .add form { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+  .add label { margin: 0; }
+  .add .check { display: flex; align-items: center; gap: 6px; padding-bottom: 10px; white-space: nowrap; }
+  .add .check input { width: auto; margin: 0; }
+  @media (max-width: 720px) { .add form { grid-template-columns: 1fr 1fr; } .add .btn { grid-column: 1 / -1; } }
+  .list { overflow-x: auto; }
+  .list-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .list-head span { color: var(--muted); font-size: 14px; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th, td { padding: 11px 16px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { font-size: 13px; color: var(--muted); font-weight: 600; }
   tr:last-child td { border-bottom: 0; }
   td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
   .tag { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 13px; }
-  .status { color: var(--muted); padding: 20px; }
+  .del { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; }
+  .del:hover { color: var(--danger); background: var(--bg); }
+  .status { color: var(--muted); padding: 20px; text-align: center; }
   footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
   footer a { color: var(--accent); }
 </style>
 </head>
 <body>
 <main>
-  <h1>مصروفاتي</h1>
-  <p class="sub">البيانات تنقرأ مباشرة من جدول <code>expenses</code> في Supabase.</p>
 
-  <section class="stats" aria-label="الإجابات">
-    <div class="stat">
-      <div class="q">كم صرفت على الأكل آخر ٧ أيام؟</div>
-      <div class="a" id="food">…</div>
-    </div>
-    <div class="stat">
-      <div class="q">وش أكبر مصروف؟</div>
-      <div class="a" id="top">…</div>
-      <div class="d" id="top-d"></div>
+  <!-- Login / sign up -->
+  <section id="auth" class="auth" hidden>
+    <h1>مصروفاتي</h1>
+    <p class="sub">سجّل دخول عشان تشوف مصروفاتك.</p>
+    <div class="card pad" style="margin-top:20px">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">تسجيل دخول</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false">حساب جديد</button>
+      </div>
+      <form id="auth-form">
+        <label>الإيميل
+          <input type="email" id="email" required autocomplete="email" dir="ltr">
+        </label>
+        <label>كلمة السر
+          <input type="password" id="password" required minlength="6" autocomplete="current-password" dir="ltr">
+        </label>
+        <button class="btn full" id="auth-btn" type="submit">دخول</button>
+        <p class="msg" id="auth-msg" role="status"></p>
+      </form>
     </div>
   </section>
 
-  <div class="card">
-    <table>
-      <thead><tr><th>#</th><th>الشي</th><th>المبلغ (دينار)</th><th>النوع</th><th>الدفع</th><th>التاريخ</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="6" class="status">جاري التحميل…</td></tr></tbody>
-    </table>
-  </div>
+  <!-- The app -->
+  <section id="app" hidden>
+    <div class="top">
+      <div>
+        <h1>مصروفاتي</h1>
+        <p class="sub">مصروفاتك محفوظة في Supabase، وما يشوفها غيرك.</p>
+      </div>
+      <div class="who">
+        <div id="who" dir="ltr"></div>
+        <button class="btn ghost" id="logout" type="button">تسجيل خروج</button>
+      </div>
+    </div>
 
-  <footer>الكود والشرح على <a href="https://github.com/fahadyou298-cpu/expense-tracker">GitHub</a>.</footer>
+    <section class="stats" aria-label="الإجابات">
+      <div class="card stat">
+        <div class="q">كم صرفت على الأكل آخر ٧ أيام؟</div>
+        <div class="a" id="food">…</div>
+      </div>
+      <div class="card stat">
+        <div class="q">وش أكبر مصروف؟</div>
+        <div class="a" id="top">…</div>
+        <div class="d" id="top-d"></div>
+      </div>
+      <div class="card stat">
+        <div class="q">المجموع الكلي</div>
+        <div class="a" id="total">…</div>
+        <div class="d" id="count"></div>
+      </div>
+    </section>
+
+    <section class="card pad add">
+      <h2>أضف مصروف</h2>
+      <form id="add-form">
+        <label>الشي<input id="f-item" required maxlength="80" placeholder="مثلاً: غداء"></label>
+        <label>المبلغ (د.ك)<input id="f-amount" type="number" step="0.01" min="0" required dir="ltr"></label>
+        <label>النوع
+          <select id="f-category"></select>
+        </label>
+        <label>التاريخ<input id="f-date" type="date" required dir="ltr"></label>
+        <label class="check"><input type="checkbox" id="f-card" checked> بطاقة</label>
+        <button class="btn" type="submit" id="add-btn">إضافة</button>
+      </form>
+      <p class="msg" id="add-msg" role="status"></p>
+    </section>
+
+    <div class="card list">
+      <div class="list-head"><h2 style="margin:0">كل المصروفات</h2><span id="list-note"></span></div>
+      <table>
+        <thead><tr><th>الشي</th><th>المبلغ (د.ك)</th><th>النوع</th><th>الدفع</th><th>التاريخ</th><th><span hidden>حذف</span></th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="status">جاري التحميل…</td></tr></tbody>
+      </table>
+    </div>
+
+    <footer>الكود والشرح على <a href="https://github.com/fahadyou298-cpu/expense-tracker">GitHub</a>.</footer>
+  </section>
+
 </main>
 
-<script>
-  // Publishable key: safe in the browser. The table only allows reading.
-  const URL_ = "https://nxprjqbebmbtislfidhz.supabase.co/rest/v1/expenses?select=*&order=spent_on.asc";
-  const KEY = "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8";
-  const cat = { food: "أكل", transport: "مواصلات", fun: "ترفيه" };
-  const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-  fetch(URL_, { headers: { apikey: KEY } })
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(rows => {
-      const body = document.getElementById("rows");
-      body.textContent = "";
-      if (!rows.length) { body.append(Object.assign(el("tr"), { innerHTML: '<td colspan="6" class="status">ما فيه مصروفات.</td>' })); return; }
-      for (const x of rows) {
-        const tr = el("tr");
-        const tagCell = el("td"); tagCell.append(el("span", cat[x.category] || x.category, "tag"));
-        tr.append(el("td", x.id), el("td", x.item), el("td", money(x.amount), "num"), tagCell,
-                  el("td", x.paid_with_card ? "بطاقة" : "كاش"), el("td", x.spent_on));
-        body.append(tr);
-      }
-      const since = new Date(); since.setDate(since.getDate() - 6);
-      const sinceStr = since.toISOString().slice(0, 10);
-      const food = rows.filter(x => x.category === "food" && x.spent_on >= sinceStr)
-                       .reduce((s, x) => s + Number(x.amount), 0);
-      document.getElementById("food").textContent = money(food) + " د.ك";
+  // Publishable key: made to be used in the browser. Row Level Security
+  // in Supabase makes sure each user can only reach their own rows.
+  const supabase = createClient(
+    "https://nxprjqbebmbtislfidhz.supabase.co",
+    "sb_publishable_efCjcGU4scc3pCI5gvNDNw_-xOMwwm8"
+  );
+
+  const CATS = { food: "أكل", transport: "مواصلات", fun: "ترفيه", bills: "فواتير", shopping: "تسوّق", health: "صحة" };
+  const $ = id => document.getElementById(id);
+  const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " د.ك";
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const today = () => new Date().toLocaleDateString("en-CA");
+  const ERRORS = {
+    "Invalid login credentials": "الإيميل أو كلمة السر غلط.",
+    "User already registered": "هذا الإيميل مسجّل من قبل. جرّب تسجيل الدخول.",
+    "Password should be at least 6 characters.": "كلمة السر لازم تكون ٦ أحرف على الأقل.",
+  };
+  const say = (node, text, kind) => { node.textContent = text; node.className = "msg " + (kind || ""); };
+
+  // ---------- login / sign up ----------
+  let mode = "login";
+  function setMode(m) {
+    mode = m;
+    $("tab-login").setAttribute("aria-selected", m === "login");
+    $("tab-signup").setAttribute("aria-selected", m === "signup");
+    $("auth-btn").textContent = m === "login" ? "دخول" : "إنشاء حساب";
+    $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+    say($("auth-msg"), "");
+  }
+  $("tab-login").onclick = () => setMode("login");
+  $("tab-signup").onclick = () => setMode("signup");
+
+  $("auth-form").onsubmit = async e => {
+    e.preventDefault();
+    const btn = $("auth-btn"); btn.disabled = true;
+    say($("auth-msg"), "لحظة…");
+    const creds = { email: $("email").value.trim(), password: $("password").value };
+    const { data, error } = mode === "login"
+      ? await supabase.auth.signInWithPassword(creds)
+      : await supabase.auth.signUp(creds);
+    btn.disabled = false;
+    if (error) return say($("auth-msg"), ERRORS[error.message] || error.message, "err");
+    if (!data.session) return say($("auth-msg"), "تم إنشاء الحساب. افتح إيميلك وأكّد الحساب، بعدين سجّل دخول.", "ok");
+    say($("auth-msg"), "");
+  };
+
+  $("logout").onclick = () => supabase.auth.signOut();
+
+  // ---------- the app ----------
+  let rows = [];
+
+  async function load() {
+    const { data, error } = await supabase.from("expenses")
+      .select("id, item, amount, category, paid_with_card, spent_on")
+      .order("spent_on", { ascending: false }).order("id", { ascending: false });
+    if (error) { $("rows").replaceChildren(statusRow("ما قدرت أقرأ البيانات: " + error.message)); return; }
+    rows = data; render();
+  }
+
+  function statusRow(text) { const tr = el("tr"); const td = el("td", text, "status"); td.colSpan = 6; tr.append(td); return tr; }
+
+  function render() {
+    const body = $("rows");
+    if (!rows.length) body.replaceChildren(statusRow("ما عندك مصروفات للحين. أضف أول مصروف فوق."));
+    else body.replaceChildren(...rows.map(x => {
+      const tr = el("tr");
+      const tag = el("td"); tag.append(el("span", CATS[x.category] || x.category, "tag"));
+      const del = el("td"); const b = el("button", "×", "del");
+      b.type = "button"; b.title = "حذف"; b.setAttribute("aria-label", "حذف " + x.item);
+      b.onclick = () => remove(x);
+      del.append(b);
+      tr.append(el("td", x.item), el("td", Number(x.amount).toFixed(2), "num"), tag,
+                el("td", x.paid_with_card ? "بطاقة" : "كاش"), el("td", x.spent_on), del);
+      return tr;
+    }));
+
+    const since = new Date(); since.setDate(since.getDate() - 6);
+    const sinceStr = since.toLocaleDateString("en-CA");
+    const food = rows.filter(x => x.category === "food" && x.spent_on >= sinceStr).reduce((s, x) => s + Number(x.amount), 0);
+    $("food").textContent = money(food);
+    if (rows.length) {
       const top = rows.reduce((a, b) => Number(b.amount) > Number(a.amount) ? b : a);
-      document.getElementById("top").textContent = money(top.amount) + " د.ك";
-      document.getElementById("top-d").textContent = top.item + " · " + top.spent_on;
-    })
-    .catch(() => {
-      document.getElementById("rows").innerHTML = '<tr><td colspan="6" class="status">ما قدرت أقرأ البيانات من Supabase.</td></tr>';
+      $("top").textContent = money(top.amount);
+      $("top-d").textContent = top.item + " · " + top.spent_on;
+    } else { $("top").textContent = "—"; $("top-d").textContent = ""; }
+    $("total").textContent = money(rows.reduce((s, x) => s + Number(x.amount), 0));
+    $("count").textContent = rows.length + " مصروف";
+    $("list-note").textContent = rows.length ? "الأحدث أول" : "";
+  }
+
+  $("add-form").onsubmit = async e => {
+    e.preventDefault();
+    const btn = $("add-btn"); btn.disabled = true;
+    const { error } = await supabase.from("expenses").insert({
+      item: $("f-item").value.trim(),
+      amount: Number($("f-amount").value),
+      category: $("f-category").value,
+      paid_with_card: $("f-card").checked,
+      spent_on: $("f-date").value,
     });
+    btn.disabled = false;
+    if (error) return say($("add-msg"), "ما انحفظ: " + error.message, "err");
+    say($("add-msg"), "انحفظ ✓", "ok");
+    $("f-item").value = ""; $("f-amount").value = ""; $("f-item").focus();
+    load();
+  };
+
+  async function remove(x) {
+    if (!confirm("تحذف \"" + x.item + "\"؟")) return;
+    const { error } = await supabase.from("expenses").delete().eq("id", x.id);
+    if (error) return alert("ما انحذف: " + error.message);
+    rows = rows.filter(r => r.id !== x.id); render();
+  }
+
+  // category options + default date
+  $("f-category").replaceChildren(...Object.entries(CATS).map(([v, t]) => { const o = el("option", t); o.value = v; return o; }));
+  $("f-date").value = today();
+
+  // ---------- switch between the two screens ----------
+  function show(session) {
+    $("auth").hidden = !!session;
+    $("app").hidden = !session;
+    if (session) { $("who").textContent = session.user.email; load(); }
+    else { rows = []; $("password").value = ""; }
+  }
+  // setTimeout: Supabase asks not to call it again from inside this callback.
+  supabase.auth.onAuthStateChange((_event, session) => setTimeout(() => show(session), 0));
 </script>
 </body>
 </html>

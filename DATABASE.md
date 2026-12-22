@@ -16,8 +16,9 @@ My app remembers **one expense**: something I paid for. Everything lives in one 
 | `category` | text | The kind of expense (food, transport...). Its own column so I can filter by it. |
 | `paid_with_card` | true/false | `true` if I paid by card, `false` if cash. |
 | `spent_on` | date | The day I spent the money. A date so I can ask "this week". |
+| `user_id` | id of a user | Who the expense belongs to. Filled in automatically with the logged-in user. |
 
-The table has Row Level Security turned on, so it stays private: only I can see it from the Supabase dashboard.
+The table has Row Level Security turned on: each logged-in user can only see, add, change and delete **their own** expenses. People who are not logged in see nothing.
 
 The SQL that made it is in [`sql/01_create_table.sql`](sql/01_create_table.sql) (it uses `CREATE TABLE`).
 
@@ -48,3 +49,10 @@ Answer: **Car fuel, 5.00 KWD, on 2026-12-22.**
 - `CREATE TABLE` builds the empty table and says what type each column is.
 - `INSERT` adds my 3 expenses as rows.
 - `SELECT` reads rows back: `sum(amount)` adds up the food, and `order by amount desc limit 1` sorts biggest first and keeps only the top one.
+
+## Users and login
+
+The app at https://expense-tracker-zeta-nine-89.vercel.app has a login page. People sign up with an email and a password, and Supabase Auth keeps the users (Supabase → Authentication → Users). Email confirmation is turned off, so a new user can log in right away.
+
+- [`sql/05_users.sql`](sql/05_users.sql) adds the `user_id` column and the rules that keep each user's expenses private.
+- [`sql/06_dummy_data.sql`](sql/06_dummy_data.sql) makes a demo user (`demo@expense-tracker.test`) the owner of the 3 rows above and adds 50 random dummy expenses from the last 2 months, so the demo account has 53 expenses. The demo password is kept in `.env` on my computer, not on GitHub.
